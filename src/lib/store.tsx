@@ -106,18 +106,20 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const sCand = localStorage.getItem("fh_candidates_v1");
-      if (sCand) setCandidates(JSON.parse(sCand));
-      const sJobs = localStorage.getItem("fh_jobs_v1");
-      if (sJobs) setJobs(JSON.parse(sJobs));
-      const sInv = localStorage.getItem("fh_invitations_v1");
-      if (sInv) setInvitations(JSON.parse(sInv));
-      const sMatches = localStorage.getItem("fh_matches_v1");
-      if (sMatches) setMatches(JSON.parse(sMatches));
-      const sConvos = localStorage.getItem("fh_convos_v1");
-      if (sConvos) setConversations(JSON.parse(sConvos));
-    } catch {}
+    queueMicrotask(() => {
+      try {
+        const sCand = localStorage.getItem("fh_candidates_v1");
+        if (sCand) setCandidates(JSON.parse(sCand));
+        const sJobs = localStorage.getItem("fh_jobs_v1");
+        if (sJobs) setJobs(JSON.parse(sJobs));
+        const sInv = localStorage.getItem("fh_invitations_v1");
+        if (sInv) setInvitations(JSON.parse(sInv));
+        const sMatches = localStorage.getItem("fh_matches_v1");
+        if (sMatches) setMatches(JSON.parse(sMatches));
+        const sConvos = localStorage.getItem("fh_convos_v1");
+        if (sConvos) setConversations(JSON.parse(sConvos));
+      } catch {}
+    });
   }, []);
 
   const persist = (key: string, val: unknown) => {
