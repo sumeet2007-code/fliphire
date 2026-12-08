@@ -108,8 +108,14 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     queueMicrotask(() => {
       try {
+        const sUsers = localStorage.getItem("fh_users_v1");
+        if (sUsers) setUsers(JSON.parse(sUsers));
+        const sCurr = localStorage.getItem("fh_current_user_v1");
+        if (sCurr) setCurrentUser(JSON.parse(sCurr));
         const sCand = localStorage.getItem("fh_candidates_v1");
         if (sCand) setCandidates(JSON.parse(sCand));
+        const sComp = localStorage.getItem("fh_companies_v1");
+        if (sComp) setCompanies(JSON.parse(sComp));
         const sJobs = localStorage.getItem("fh_jobs_v1");
         if (sJobs) setJobs(JSON.parse(sJobs));
         const sInv = localStorage.getItem("fh_invitations_v1");
@@ -118,6 +124,12 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
         if (sMatches) setMatches(JSON.parse(sMatches));
         const sConvos = localStorage.getItem("fh_convos_v1");
         if (sConvos) setConversations(JSON.parse(sConvos));
+        const sInt = localStorage.getItem("fh_interviews_v1");
+        if (sInt) setInterviews(JSON.parse(sInt));
+        const sNotif = localStorage.getItem("fh_notifications_v1");
+        if (sNotif) setNotifications(JSON.parse(sNotif));
+        const sRep = localStorage.getItem("fh_reports_v1");
+        if (sRep) setReports(JSON.parse(sRep));
       } catch {}
     });
   }, []);
@@ -139,26 +151,31 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
     message: string,
     eventType: NotificationItem["eventType"]
   ) => {
-    setNotifications((prev) => [
-      {
-        id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        userId,
-        title,
-        message,
-        eventType,
-        isRead: false,
-        emailDispatchedNote: isEmailAdapterConfigured
-          ? "Email sent"
-          : "Email queued (set EMAIL_PROVIDER_API_KEY to activate)",
-        createdAt: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+    setNotifications((prev) => {
+      const next = [
+        {
+          id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          userId,
+          title,
+          message,
+          eventType,
+          isRead: false,
+          emailDispatchedNote: isEmailAdapterConfigured
+            ? "Email sent"
+            : "Email queued (set EMAIL_PROVIDER_API_KEY to activate)",
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ];
+      persist("fh_notifications_v1", next);
+      return next;
+    });
   };
 
   const switchRole = (role: UserRole) => {
     const found = users.find((u) => u.role === role) || SEED_USERS[0];
     setCurrentUser(found);
+    persist("fh_current_user_v1", found);
     setIsAuthenticated(true);
     showToast(`Switched active view to ${role.toUpperCase()} (${found.fullName})`);
   };
@@ -173,6 +190,7 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
     if (existing) {
       if (!existing.isActive) return { ok: false, error: "Account removed or suspended by Admin." };
       setCurrentUser(existing);
+      persist("fh_current_user_v1", existing);
       setIsAuthenticated(true);
       showToast(`Signed in as ${existing.fullName}`);
       return { ok: true };
@@ -221,11 +239,14 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
       profileViews: 0,
       createdAt: new Date().toISOString(),
     };
-    setUsers((prev) => [newUser, ...prev]);
+    const nextUsers = [newUser, ...users];
+    setUsers(nextUsers);
+    persist("fh_users_v1", nextUsers);
     const nextCands = [newProfile, ...candidates];
     setCandidates(nextCands);
     persist("fh_candidates_v1", nextCands);
     setCurrentUser(newUser);
+    persist("fh_current_user_v1", newUser);
     setIsAuthenticated(true);
     showToast("Candidate account created! Complete your onboarding profile.");
     return { ok: true };
@@ -261,9 +282,14 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
       verificationStatus: "pending",
       createdAt: new Date().toISOString(),
     };
-    setUsers((prev) => [newUser, ...prev]);
-    setCompanies((prev) => [newComp, ...prev]);
+    const nextUsers = [newUser, ...users];
+    setUsers(nextUsers);
+    persist("fh_users_v1", nextUsers);
+    const nextComps = [newComp, ...companies];
+    setCompanies(nextComps);
+    persist("fh_companies_v1", nextComps);
     setCurrentUser(newUser);
+    persist("fh_current_user_v1", newUser);
     setIsAuthenticated(true);
     showToast("Company registered! Complete onboarding & submit verification document.");
     return { ok: true };
@@ -297,9 +323,11 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
 
   const saveCompanyProfile = (updates: Partial<CompanyProfile>) => {
     if (!myCompanyProfile) return;
-    setCompanies((prev) =>
-      prev.map((c) => (c.id === myCompanyProfile.id ? { ...c, ...updates } : c))
+    const next = companies.map((c) =>
+      c.id === myCompanyProfile.id ? { ...c, ...updates } : c
     );
+    setCompanies(next);
+    persist("fh_companies_v1", next);
     showToast("Company profile & verification details saved!");
   };
 
@@ -551,7 +579,9 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
       status: "Scheduled",
       notes: input.notes,
     };
-    setInterviews((prev) => [newInt, ...prev]);
+    const nextInterviews = [newInt, ...interviews];
+    setInterviews(nextInterviews);
+    persist("fh_interviews_v1", nextInterviews);
     updateHiringStatus(m.invitationId, "Interview Scheduled");
 
     const cand = candidates.find((c) => c.id === m.candidateId);
@@ -582,26 +612,30 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
   };
 
   const submitReport = (targetUserId: string, targetLabel: string, reason: string) => {
-    setReports((prev) => [
+    const next = [
       {
         id: `rep-${Date.now()}`,
         reporterUserId: currentUser.id,
         targetUserId,
         targetLabel,
         reason,
-        status: "open",
+        status: "open" as const,
         createdAt: new Date().toISOString(),
       },
-      ...prev,
-    ]);
+      ...reports,
+    ];
+    setReports(next);
+    persist("fh_reports_v1", next);
     showToast("Account reported to Platform Admin.");
   };
 
   const verifyCompany = (companyId: string, status: "verified" | "rejected") => {
     if (currentUser.role !== "admin") return;
-    setCompanies((prev) =>
-      prev.map((c) => (c.id === companyId ? { ...c, verificationStatus: status } : c))
+    const next = companies.map((c) =>
+      c.id === companyId ? { ...c, verificationStatus: status } : c
     );
+    setCompanies(next);
+    persist("fh_companies_v1", next);
     const comp = companies.find((c) => c.id === companyId);
     if (comp) {
       pushNotif(
@@ -618,15 +652,44 @@ export function FlipHireProvider({ children }: { children: React.ReactNode }) {
 
   const toggleUserActive = (userId: string) => {
     if (currentUser.role !== "admin") return;
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, isActive: !u.isActive } : u))
-    );
+    const next = users.map((u) => (u.id === userId ? { ...u, isActive: !u.isActive } : u));
+    setUsers(next);
+    persist("fh_users_v1", next);
     showToast("User account status updated.");
   };
 
   const resolveReport = (reportId: string, status: ReportAccount["status"]) => {
     if (currentUser.role !== "admin") return;
-    setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, status } : r)));
+    const targetReport = reports.find((r) => r.id === reportId);
+    const nextReports = reports.map((r) => (r.id === reportId ? { ...r, status } : r));
+    setReports(nextReports);
+    persist("fh_reports_v1", nextReports);
+
+    if (status === "removed" && targetReport) {
+      const nextUsers = users.map((u) =>
+        u.id === targetReport.targetUserId ? { ...u, isActive: false } : u
+      );
+      setUsers(nextUsers);
+      persist("fh_users_v1", nextUsers);
+
+      const nextCands = candidates.map((c) =>
+        c.userId === targetReport.targetUserId
+          ? { ...c, profileVisible: false, isAvailable: false }
+          : c
+      );
+      setCandidates(nextCands);
+      persist("fh_candidates_v1", nextCands);
+
+      const nextComps = companies.map((c) =>
+        c.userId === targetReport.targetUserId
+          ? { ...c, verificationStatus: "rejected" as const }
+          : c
+      );
+      setCompanies(nextComps);
+      persist("fh_companies_v1", nextComps);
+      showToast("Fraudulent account deactivated & hidden from discovery.");
+      return;
+    }
     showToast(`Report marked ${status}.`);
   };
 
